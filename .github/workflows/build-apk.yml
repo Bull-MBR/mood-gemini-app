@@ -29,13 +29,14 @@ jobs:
             flutter create . --platforms=android
           fi
 
-      - name: Configure Android build for notifications
+      - name: Configure Android build
         run: |
           python3 - << 'PY'
           from pathlib import Path
+
           for p in [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]:
               if p.exists():
-                  txt = p.read_text()
+                  txt = p.read_text(errors="ignore")
                   txt = txt.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 35")
                   txt = txt.replace("compileSdk flutter.compileSdkVersion", "compileSdk 35")
                   txt = txt.replace("minSdk = flutter.minSdkVersion", "minSdk = 21")
@@ -52,7 +53,7 @@ jobs:
         run: flutter pub get
 
       - name: Build APK
-        run: flutter build apk --release
+        run: flutter build apk --release --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
