@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -28,6 +28,25 @@ jobs:
           if [ ! -d "android" ]; then
             flutter create . --platforms=android
           fi
+
+      - name: Configure Android build for notifications
+        run: |
+          python3 - << 'PY'
+          from pathlib import Path
+          for p in [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]:
+              if p.exists():
+                  txt = p.read_text()
+                  txt = txt.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 35")
+                  txt = txt.replace("compileSdk flutter.compileSdkVersion", "compileSdk 35")
+                  txt = txt.replace("minSdk = flutter.minSdkVersion", "minSdk = 21")
+                  txt = txt.replace("minSdk flutter.minSdkVersion", "minSdk 21")
+                  if "isCoreLibraryDesugaringEnabled" not in txt and "coreLibraryDesugaringEnabled" not in txt:
+                      txt = txt.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
+                      txt = txt.replace("compileOptions{", "compileOptions{\n        coreLibraryDesugaring true")
+                  if "desugar_jdk_libs" not in txt:
+                      txt += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
+                  p.write_text(txt)
+          PY
 
       - name: Install dependencies
         run: flutter pub get
