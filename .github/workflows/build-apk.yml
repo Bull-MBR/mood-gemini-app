@@ -23,6 +23,12 @@ jobs:
         with:
           channel: 'stable'
 
+      - name: Ensure Android platform files exist
+        run: |
+          if [ ! -d "android" ]; then
+            flutter create . --platforms=android
+          fi
+
       - name: Install dependencies
         run: flutter pub get
 
