@@ -70,12 +70,22 @@ jobs:
 
       - name: Enforce compileSdk 36
         run: |
-          for f in android/app/build.gradle.kts android/app/build.gradle; do
-            if [ -f "$f" ]; then
-              sed -i 's/compileSdk = [0-9]*/compileSdk = 36/g; s/compileSdk [0-9]*/compileSdk 36/g' "$f"
-              grep -n "compileSdk" "$f" || true
-            fi
-          done
+          python3 - << 'EOF'
+          from pathlib import Path
+          import re
+          for path_str in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
+              fp = Path(path_str)
+              if fp.exists():
+                  content = fp.read_text(encoding="utf-8", errors="ignore")
+                  if fp.suffix == ".kts":
+                      content = re.sub(r"compileSdk\s*=?\s*[0-9]+(?:\s*=\s*[0-9]+)?", "compileSdk = 36", content)
+                  else:
+                      content = re.sub(r"compileSdk\s+[0-9]+(?:\s*=\s*[0-9]+)?", "compileSdk 36", content)
+                  fp.write_text(content, encoding="utf-8")
+                  for i, l in enumerate(content.splitlines(), 1):
+                      if "compileSdk" in l:
+                          print(f"{path_str}:{i}: {l}")
+          EOF
 
       - name: Build APK
         run: flutter build apk --release
