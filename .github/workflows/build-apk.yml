@@ -68,6 +68,15 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Enforce compileSdk 36
+        run: |
+          for f in android/app/build.gradle.kts android/app/build.gradle; do
+            if [ -f "$f" ]; then
+              sed -i 's/compileSdk = [0-9]*/compileSdk = 36/g; s/compileSdk [0-9]*/compileSdk 36/g' "$f"
+              grep -n "compileSdk" "$f" || true
+            fi
+          done
+
       - name: Build APK
         run: flutter build apk --release
 
