@@ -33,14 +33,14 @@ jobs:
         run: |
           python3 - << 'PY'
           from pathlib import Path
+          import re
 
           for p in [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]:
               if p.exists():
                   txt = p.read_text(errors="ignore")
-                  txt = txt.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 35")
-                  txt = txt.replace("compileSdk flutter.compileSdkVersion", "compileSdk 35")
-                  txt = txt.replace("minSdk = flutter.minSdkVersion", "minSdk = 21")
-                  txt = txt.replace("minSdk flutter.minSdkVersion", "minSdk 21")
+                  txt = re.sub(r"compileSdk\s*=?\s*flutter\.compileSdkVersion", "compileSdk = 36" if p.suffix == ".kts" else "compileSdk 36", txt)
+                  txt = re.sub(r"compileSdk\s*=?\s*35", "compileSdk = 36" if p.suffix == ".kts" else "compileSdk 36", txt)
+                  txt = re.sub(r"minSdk\s*=?\s*flutter\.minSdkVersion", "minSdk = 21" if p.suffix == ".kts" else "minSdk 21", txt)
                   if "isCoreLibraryDesugaringEnabled" not in txt and "coreLibraryDesugaringEnabled" not in txt:
                       txt = txt.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
                       txt = txt.replace("compileOptions{", "compileOptions{\n        coreLibraryDesugaring true")
