@@ -8,7 +8,7 @@ import 'package:permission_handler/permission_handler.dart';
 final FlutterLocalNotificationsPlugin notificationsPlugin = FlutterLocalNotificationsPlugin();
 
 // ValueNotifier لإدارة حالة الإجابات القادمة من الإشعارات بشكل آمن ومنفصل عن الـ State
-final ValueNotifier> answersNotifier = ValueNotifier({});
+final ValueNotifier<Map<int, String>> answersNotifier = ValueNotifier({});
 
 void _handleNotificationResponse(NotificationResponse response) {
   final actionId = response.actionId;
@@ -69,7 +69,7 @@ class _HomeControllerState extends State<HomeController> {
   bool _loading = false;
 
   // تم تصحيح نوع القائمة من List> إلى List>
-  final List> _fiveQuestions = [
+  final List<Map<String, String>> _fiveQuestions = [
     {'stage': 'في المكان (1/2)', 'q': 'هل الأجواء والإضاءة في المكان مريحة لمزاجك الآن؟'},
     {'stage': 'في المكان (2/2)', 'q': 'هل تشعر بالانسجام والهدوء بعد جلوسك في المكان؟'},
     {'stage': 'بعد المغادرة (3/5)', 'q': 'هل خرجت من المكان بشعور أفضل مما دخلت به؟'},
