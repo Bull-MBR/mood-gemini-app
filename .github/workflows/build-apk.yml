@@ -51,9 +51,9 @@ jobs:
                   txt = p.read_text(errors="ignore")
                   # تم ضبط compileSdk على 34 كقيمة آمنة ومستقرة.
                   # ملاحظة هامة: إذا فشل البناء بسبب shared_preferences_android، قم بتغيير الرقم 34 إلى 36 في الأسطر أدناه.
-                  txt = re.sub(r"compileSdk\s*=?\s*flutter\.compileSdkVersion", "compileSdk = 36" if p.suffix == ".kts" else "compileSdk 36", txt)
-                  txt = re.sub(r"compileSdk\s*=?\s*35", "compileSdk = 36" if p.suffix == ".kts" else "compileSdk 36", txt)
-                  txt = re.sub(r"compileSdk\s*=?\s*36", "compileSdk = 36" if p.suffix == ".kts" else "compileSdk 36", txt)
+                  txt = re.sub(r"compileSdk\s*=?\s*flutter\.compileSdkVersion", "compileSdk = 35" if p.suffix == ".kts" else "compileSdk 35", txt)
+                  txt = re.sub(r"compileSdk\s*=?\s*35", "compileSdk = 35" if p.suffix == ".kts" else "compileSdk 35", txt)
+                  txt = re.sub(r"compileSdk\s*=?\s*36", "compileSdk = 35" if p.suffix == ".kts" else "compileSdk 35", txt)
 
                   txt = re.sub(r"minSdk\s*=?\s*flutter\.minSdkVersion", "minSdk = 23" if p.suffix == ".kts" else "minSdk 23", txt)
 
