@@ -46,7 +46,7 @@ class _HomeControllerState extends State<HomeController> {
   bool _loading = false;
 
   // الأسئلة الخمسة بنظام نعم / لا فقط
-  final List> _fiveQuestions = [
+final List> _fiveQuestions = [
     {'stage': 'في المكان (1/2)', 'q': 'هل الأجواء والإضاءة في المكان مريحة لمزاجك الآن؟'},
     {'stage': 'في المكان (2/2)', 'q': 'هل تشعر بالانسجام والهدوء بعد جلوسك في المكان؟'},
     {'stage': 'بعد المغادرة (3/5)', 'q': 'هل خرجت من المكان بشعور أفضل مما دخلت به؟'},
