@@ -29,6 +29,17 @@ jobs:
             flutter create . --platforms=android
           fi
 
+      - name: Patch AndroidManifest for notifications
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            sed -i '/<application/i \    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>' "$MANIFEST"
+            sed -i '/<\/application>/i \        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>\n        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n            <intent-filter>\n                <action android:name="android.intent.action.BOOT_COMPLETED"/>\n                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>\n            </intent-filter>\n        </receiver>' "$MANIFEST"
+            echo "AndroidManifest patched successfully"
+          else
+            echo "WARNING: AndroidManifest.xml not found!"
+          fi
+
       - name: Configure Android build
         run: |
           python3 - << 'PY'
