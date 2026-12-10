@@ -307,6 +307,23 @@ $_tasteProfile
               ),
             );
           }),
+          const SizedBox(height: 24),
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'فريق التطوير: MB8K • Ali Sufyan • SD',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                  SizedBox(height: 6),
+                  Text('التواصل: alisufain93@gmail.com'),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
