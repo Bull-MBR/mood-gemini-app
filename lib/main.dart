@@ -3,15 +3,26 @@ import 'package:flutter/material.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 final FlutterLocalNotificationsPlugin notificationsPlugin =
     FlutterLocalNotificationsPlugin();
+
+final StreamController<NotificationResponse> _notificationActionController =
+    StreamController<NotificationResponse>.broadcast();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
   const initSettings = InitializationSettings(android: androidSettings);
-  await notificationsPlugin.initialize(initSettings);
+
+  await notificationsPlugin.initialize(
+    initSettings,
+    onDidReceiveNotificationResponse: (NotificationResponse response) {
+      _notificationActionController.add(response);
+    },
+  );
+
   runApp(const MoodGeminiApp());
 }
 
@@ -44,9 +55,9 @@ class _HomeControllerState extends State<HomeController> {
   String _currentMoodAnswer = 'هادئ وأحتاج مكاناً مريحاً';
   String _suggestionResult = '';
   bool _loading = false;
+  StreamSubscription<NotificationResponse>? _notifSub;
 
-  // الأسئلة الخمسة بنظام نعم / لا فقط
-final List> _fiveQuestions = [
+  final List> _fiveQuestions = [
     {'stage': 'في المكان (1/2)', 'q': 'هل الأجواء والإضاءة في المكان مريحة لمزاجك الآن؟'},
     {'stage': 'في المكان (2/2)', 'q': 'هل تشعر بالانسجام والهدوء بعد جلوسك في المكان؟'},
     {'stage': 'بعد المغادرة (3/5)', 'q': 'هل خرجت من المكان بشعور أفضل مما دخلت به؟'},
@@ -60,6 +71,33 @@ final List> _fiveQuestions = [
   void initState() {
     super.initState();
     _loadSavedData();
+    _listenToNotificationActions();
+  }
+
+  void _listenToNotificationActions() {
+    _notifSub = _notificationActionController.stream.listen((response) {
+      final notifId = response.id;
+      if (notifId == null || notifId < 1 || notifId > _fiveQuestions.length) {
+        return;
+      }
+      final questionIndex = notifId - 1;
+      if (response.actionId == 'yes_action') {
+        setState(() {
+          _answers[questionIndex] = 'نعم';
+        });
+      } else if (response.actionId == 'no_action') {
+        setState(() {
+          _answers[questionIndex] = 'لا';
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _notifSub?.cancel();
+    _apiKeyController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadSavedData() async {
@@ -91,11 +129,27 @@ final List> _fiveQuestions = [
     });
   }
 
+  Future<bool> _ensureNotificationPermission() async {
+    final status = await Permission.notification.status;
+    if (status.isGranted) return true;
+    final requested = await Permission.notification.request();
+    return requested.isGranted;
+  }
+
   Future<void> _showYesNoNotification({
     required int id,
     required String title,
     required String body,
   }) async {
+    final granted = await _ensureNotificationPermission();
+    if (!granted) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('يرجى السماح بإذن الإشعارات لتفعيل التنبيهات')),
+      );
+      return;
+    }
+
     const androidDetails = AndroidNotificationDetails(
       'mood_channel',
       'Mood & Place Notifications',
@@ -138,7 +192,6 @@ $_tasteProfile
         _suggestionResult = response.text ?? 'لم يتم استلام رد.';
       });
 
-      // إرسال إشعار تأكيد الوصول ("هل وصلت؟") بنعم / لا
       await _showYesNoNotification(
         id: 100,
         title: 'تأكيد الوصول',
@@ -149,7 +202,9 @@ $_tasteProfile
         _suggestionResult = 'حدث خطأ أثناء الاتصال بـ Gemini: $e';
       });
     } finally {
-      setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -195,7 +250,11 @@ $_tasteProfile
           ElevatedButton.icon(
             onPressed: _loading ? null : _askGeminiForSuggestion,
             icon: const Icon(Icons.auto_awesome),
-            label: Text(_loading ? 'جاري التحليل...' : 'تحليل المزاج واقتراح مكان + إشعار الوصول'),
+            label: Text(
+              _loading
+                  ? 'جاري التحليل...'
+                  : 'تحليل المزاج واقتراح مكان + إشعار الوصول',
+            ),
           ),
           const SizedBox(height: 16),
           if (_suggestionResult.isNotEmpty)
@@ -273,6 +332,14 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
       List.generate(4, (_) => TextEditingController());
 
   @override
+  void dispose() {
+    for (final c in _controllers) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('الاستبيان الأولي للتعرف على ذوقك')),
@@ -297,7 +364,9 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
           }),
           ElevatedButton(
             onPressed: () {
-              final answers = _controllers.map((c) => c.text.trim().isEmpty ? 'غير محدد' : c.text.trim()).toList();
+              final answers = _controllers
+                  .map((c) => c.text.trim().isEmpty ? 'غير محدد' : c.text.trim())
+                  .toList();
               widget.onFinish(answers);
             },
             child: const Text('حفظ الذوق والبدء'),
