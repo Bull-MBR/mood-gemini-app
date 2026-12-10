@@ -38,10 +38,14 @@ jobs:
           for p in [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]:
               if p.exists():
                   txt = p.read_text(errors="ignore")
+                  # تم ضبط compileSdk على 34 كقيمة آمنة ومستقرة.
+                  # ملاحظة هامة: إذا فشل البناء بسبب shared_preferences_android، قم بتغيير الرقم 34 إلى 36 في الأسطر أدناه.
                   txt = re.sub(r"compileSdk\s*=?\s*flutter\.compileSdkVersion", "compileSdk = 34" if p.suffix == ".kts" else "compileSdk 34", txt)
                   txt = re.sub(r"compileSdk\s*=?\s*35", "compileSdk = 34" if p.suffix == ".kts" else "compileSdk 34", txt)
                   txt = re.sub(r"compileSdk\s*=?\s*36", "compileSdk = 34" if p.suffix == ".kts" else "compileSdk 34", txt)
-                  txt = re.sub(r"minSdk\s*=?\s*flutter\.minSdkVersion", "minSdk = 21" if p.suffix == ".kts" else "minSdk 21", txt)
+
+                  txt = re.sub(r"minSdk\s*=?\s*flutter\.minSdkVersion", "minSdk = 23" if p.suffix == ".kts" else "minSdk 23", txt)
+
                   if "isCoreLibraryDesugaringEnabled" not in txt and "coreLibraryDesugaringEnabled" not in txt:
                       txt = txt.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
                       txt = txt.replace("compileOptions{", "compileOptions{\n        coreLibraryDesugaring true")

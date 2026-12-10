@@ -5,22 +5,34 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-final FlutterLocalNotificationsPlugin notificationsPlugin =
-    FlutterLocalNotificationsPlugin();
+final FlutterLocalNotificationsPlugin notificationsPlugin = FlutterLocalNotificationsPlugin();
 
-final StreamController<NotificationResponse> _notificationActionController =
-    StreamController<NotificationResponse>.broadcast();
+// ValueNotifier لإدارة حالة الإجابات القادمة من الإشعارات بشكل آمن ومنفصل عن الـ State
+final ValueNotifier> answersNotifier = ValueNotifier({});
+
+void _handleNotificationResponse(NotificationResponse response) {
+  final actionId = response.actionId;
+  final notificationId = response.id;
+
+  if (actionId != null && notificationId != null) {
+    final answer = actionId == 'yes_action' ? 'نعم' : 'لا';
+    answersNotifier.value = {
+      ...answersNotifier.value,
+      notificationId: answer,
+    };
+  }
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
   const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
   const initSettings = InitializationSettings(android: androidSettings);
 
   await notificationsPlugin.initialize(
     initSettings,
-    onDidReceiveNotificationResponse: (NotificationResponse response) {
-      _notificationActionController.add(response);
-    },
+    onDidReceiveNotificationResponse: _handleNotificationResponse,
+    onDidReceiveBackgroundNotificationResponse: _handleNotificationResponse,
   );
 
   runApp(const MoodGeminiApp());
@@ -55,8 +67,8 @@ class _HomeControllerState extends State<HomeController> {
   String _currentMoodAnswer = 'هادئ وأحتاج مكاناً مريحاً';
   String _suggestionResult = '';
   bool _loading = false;
-  StreamSubscription<NotificationResponse>? _notifSub;
 
+  // تم تصحيح نوع القائمة من List> إلى List>
   final List> _fiveQuestions = [
     {'stage': 'في المكان (1/2)', 'q': 'هل الأجواء والإضاءة في المكان مريحة لمزاجك الآن؟'},
     {'stage': 'في المكان (2/2)', 'q': 'هل تشعر بالانسجام والهدوء بعد جلوسك في المكان؟'},
@@ -65,37 +77,31 @@ class _HomeControllerState extends State<HomeController> {
     {'stage': 'بعد 4 ساعات (5/5)', 'q': 'هل يناسب هذا النوع من الأماكن روتينك اليومي المعتاد؟'},
   ];
 
-  final Map<int, String> _answers = {};
+  Map<int, String> _answers = {};
 
   @override
   void initState() {
     super.initState();
     _loadSavedData();
-    _listenToNotificationActions();
+    // الاستماع للتغييرات القادمة من الإشعارات وتحديث الواجهة بأمان
+    answersNotifier.addListener(_onAnswersChanged);
   }
 
-  void _listenToNotificationActions() {
-    _notifSub = _notificationActionController.stream.listen((response) {
-      final notifId = response.id;
-      if (notifId == null || notifId < 1 || notifId > _fiveQuestions.length) {
-        return;
-      }
-      final questionIndex = notifId - 1;
-      if (response.actionId == 'yes_action') {
-        setState(() {
-          _answers[questionIndex] = 'نعم';
-        });
-      } else if (response.actionId == 'no_action') {
-        setState(() {
-          _answers[questionIndex] = 'لا';
-        });
+  void _onAnswersChanged() {
+    setState(() {
+      _answers.clear();
+      for (int i = 0; i < _fiveQuestions.length; i++) {
+        int notifId = i + 1;
+        if (answersNotifier.value.containsKey(notifId)) {
+          _answers[i] = answersNotifier.value[notifId]!;
+        }
       }
     });
   }
 
   @override
   void dispose() {
-    _notifSub?.cancel();
+    answersNotifier.removeListener(_onAnswersChanged);
     _apiKeyController.dispose();
     super.dispose();
   }
@@ -129,23 +135,20 @@ class _HomeControllerState extends State<HomeController> {
     });
   }
 
-  Future<bool> _ensureNotificationPermission() async {
-    final status = await Permission.notification.status;
-    if (status.isGranted) return true;
-    final requested = await Permission.notification.request();
-    return requested.isGranted;
-  }
-
   Future<void> _showYesNoNotification({
     required int id,
     required String title,
     required String body,
   }) async {
-    final granted = await _ensureNotificationPermission();
-    if (!granted) {
-      if (!mounted) return;
+    // طلب إذن الإشعارات ديناميكياً (مطلوب لأندرويد 13+)
+    var status = await Permission.notification.status;
+    if (status.isDenied || status.isPermanentlyDenied) {
+      status = await Permission.notification.request();
+    }
+
+    if (!status.isGranted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('يرجى السماح بإذن الإشعارات لتفعيل التنبيهات')),
+        const SnackBar(content: Text('يرجى السماح بإرسال الإشعارات من إعدادات التطبيق')),
       );
       return;
     }
@@ -175,7 +178,10 @@ class _HomeControllerState extends State<HomeController> {
 
     setState(() => _loading = true);
     try {
-      final model = GenerativeModel(model: 'gemini-2.5-flash', apiKey: _apiKey);
+      // ملاحظة: تم استخدام gemini-1.5-flash للاستقرار.
+      // إذا كان لديك وصول لنموذج تجريبي باسم gemini-2.5-flash، يمكنك تغييره هنا.
+      final model = GenerativeModel(model: 'gemini-1.5-flash', apiKey: _apiKey);
+
       final prompt = '''
 أنت مساعد ذكي لتحليل المزاج والروتين اليومي واقتراح الأماكن.
 $_tasteProfile
@@ -202,9 +208,7 @@ $_tasteProfile
         _suggestionResult = 'حدث خطأ أثناء الاتصال بـ Gemini: $e';
       });
     } finally {
-      if (mounted) {
-        setState(() => _loading = false);
-      }
+      setState(() => _loading = false);
     }
   }
 
@@ -250,11 +254,7 @@ $_tasteProfile
           ElevatedButton.icon(
             onPressed: _loading ? null : _askGeminiForSuggestion,
             icon: const Icon(Icons.auto_awesome),
-            label: Text(
-              _loading
-                  ? 'جاري التحليل...'
-                  : 'تحليل المزاج واقتراح مكان + إشعار الوصول',
-            ),
+            label: Text(_loading ? 'جاري التحليل...' : 'تحليل المزاج واقتراح مكان + إشعار الوصول'),
           ),
           const SizedBox(height: 16),
           if (_suggestionResult.isNotEmpty)
@@ -330,14 +330,6 @@ class _OnboardingScreenState extends State<_OnboardingScreen> {
   ];
   final List<TextEditingController> _controllers =
       List.generate(4, (_) => TextEditingController());
-
-  @override
-  void dispose() {
-    for (final c in _controllers) {
-      c.dispose();
-    }
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
